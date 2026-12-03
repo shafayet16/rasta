@@ -13,6 +13,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
 
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [compareAtPrice, setCompareAtPrice] = useState("");
   const [descriptionLines, setDescriptionLines] = useState<string[]>([""]);
   const [inStock, setInStock] = useState(true);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
@@ -35,7 +36,15 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         }
 
         setName(data.name || "");
-        setPrice(data.price ? String(data.price) : "");
+        setPrice(data.price !== undefined && data.price !== null ? String(data.price) : "");
+
+        const rawCompareAt = data.compare_at_price ?? data.compareAtPrice ?? null;
+        setCompareAtPrice(
+          rawCompareAt !== null && rawCompareAt !== undefined && String(rawCompareAt).trim() !== ""
+            ? String(rawCompareAt)
+            : ""
+        );
+
         setInStock(data.in_stock ?? true);
         setSelectedSizes(data.sizes || ["S", "M", "L", "XL"]);
         setDisabledSizes(data.disabled_sizes || data.disabledSizes || []);
@@ -116,7 +125,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     if (!e.target.files || e.target.files.length === 0) return;
-    
+
     const selectedFiles = Array.from(e.target.files);
     setNewFiles((prev) => [...prev, ...selectedFiles]);
 
@@ -140,6 +149,20 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     e.preventDefault();
     if (selectedSizes.length === 0 && disabledSizes.length === 0) {
       alert("Please specify at least one available or disabled size.");
+      return;
+    }
+
+    const parsedPrice = Number(price);
+    const parsedCompareAt =
+      compareAtPrice.trim() !== "" ? Number(compareAtPrice) : null;
+
+    if (Number.isNaN(parsedPrice)) {
+      alert("Please enter a valid price.");
+      return;
+    }
+
+    if (parsedCompareAt !== null && Number.isNaN(parsedCompareAt)) {
+      alert("Please enter a valid compare-at price.");
       return;
     }
 
@@ -183,7 +206,8 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          price,
+          price: parsedPrice,
+          compare_at_price: parsedCompareAt,
           description: formattedDescription,
           inStock,
           sizes: selectedSizes,
@@ -235,15 +259,30 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
             />
           </div>
 
-          <div>
-            <label className="mb-2 block text-black/60">Price (BDT)</label>
-            <input
-              type="number"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              required
-              className="w-full border border-black/20 p-3 text-black focus:border-black focus:outline-none"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-black/60">Price (BDT)</label>
+              <input
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                required
+                className="w-full border border-black/20 p-3 text-black focus:border-black focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-black/60">Compare-At Price (Optional)</label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Original price"
+                value={compareAtPrice}
+                onChange={(e) => setCompareAtPrice(e.target.value)}
+                className="w-full border border-black/20 p-3 text-black focus:border-black focus:outline-none normal-case placeholder:uppercase placeholder:text-black/30"
+              />
+            </div>
           </div>
 
           {/* SIZES MANAGEMENT */}
@@ -304,7 +343,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
               <label className="text-black/60">Description (One-Liners)</label>
               <span className="text-[9px] text-black/40">Press Enter for new line</span>
             </div>
-            
+
             <div className="flex flex-col gap-2">
               {descriptionLines.map((line, idx) => (
                 <div key={idx} className="flex items-center gap-2">

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid JSON body provided" }, { status: 400 });
     }
 
-    const { name, price, description, sizes, images } = body;
+    const { name, price, compare_at_price, description, sizes, images } = body;
 
     if (!name || !price || !images || !Array.isArray(images) || images.length === 0) {
       return NextResponse.json(
@@ -40,6 +40,19 @@ export async function POST(request: Request) {
     const numericPrice = parseFloat(price);
     if (isNaN(numericPrice)) {
       return NextResponse.json({ error: "Invalid numeric price" }, { status: 400 });
+    }
+
+    let numericCompareAtPrice: number | null = null;
+    if (
+      compare_at_price !== undefined &&
+      compare_at_price !== null &&
+      String(compare_at_price).trim() !== ""
+    ) {
+      const parsed = parseFloat(String(compare_at_price));
+      if (isNaN(parsed)) {
+        return NextResponse.json({ error: "Invalid compare-at price" }, { status: 400 });
+      }
+      numericCompareAtPrice = parsed;
     }
 
     const priceFormatted = `৳ ${numericPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
@@ -54,6 +67,7 @@ export async function POST(request: Request) {
         name,
         slug,
         price,
+        compare_at_price,
         price_formatted,
         images,
         description,
@@ -64,6 +78,7 @@ export async function POST(request: Request) {
         ${name},
         ${slug},
         ${numericPrice},
+        ${numericCompareAtPrice},
         ${priceFormatted},
         ${finalImages},
         ${description || ""},

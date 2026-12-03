@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState, useMemo, useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { getPriceDisplay } from "@/lib/pricing";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -15,6 +16,8 @@ interface Product {
   name: string;
   slug: string;
   price: number;
+  compare_at_price?: number | null;
+  compareAtPrice?: number | null;
   price_formatted?: string;
   priceFormatted?: string;
   images: string[];
@@ -308,12 +311,14 @@ export default function ShopPage() {
             {filteredProducts.map((product) => {
               const mainImage = product.images?.[0] || product.image || "/placeholder.png";
               const secondImage = product.images?.[1] || null;
-              
-              const formattedPrice =
-                product.price_formatted ||
-                product.priceFormatted ||
-                `৳ ${Number(product.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
               const isAvailable = product.in_stock ?? product.inStock ?? true;
+
+              const rawCompareAt = product.compare_at_price ?? product.compareAtPrice ?? null;
+              const priceInfo = getPriceDisplay(product.price, rawCompareAt);
+              const customCurrent =
+                !priceInfo.hasDiscount && (product.price_formatted || product.priceFormatted)
+                  ? product.price_formatted || product.priceFormatted
+                  : priceInfo.currentFormatted;
 
               return (
                 <article key={product.id} className="group flex flex-col text-left">
@@ -366,9 +371,21 @@ export default function ShopPage() {
                     )}
                   </div>
 
-                  <p className="mt-1 text-[11px] font-normal text-black/60">
-                    {formattedPrice}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal tracking-wider">
+                    {priceInfo.hasDiscount && priceInfo.originalFormatted && (
+                      <span className="text-black/40 line-through">
+                        {priceInfo.originalFormatted}
+                      </span>
+                    )}
+                    <span className={priceInfo.hasDiscount ? "font-medium text-black" : "text-black/60"}>
+                      {customCurrent}
+                    </span>
+                    {priceInfo.hasDiscount && (
+                      <span className="text-[9px] tracking-[0.15em] uppercase text-black/50">
+                        (-{priceInfo.discountPercent}%)
+                      </span>
+                    )}
+                  </div>
                 </article>
               );
             })}

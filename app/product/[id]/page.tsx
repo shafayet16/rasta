@@ -7,12 +7,14 @@ import { useState, useEffect, use, useRef } from "react";
 import { useCart } from "../../context/CartContext";
 import { ProductDetailSkeleton } from "../../components/Loaders";
 import { event as trackPixelEvent } from "@/lib/fpixel";
+import { getPriceDisplay } from "@/lib/pricing";
 
 interface Product {
   id: string;
   name: string;
   slug: string;
   price: number;
+  compare_at_price?: number | null;
   price_formatted?: string;
   images: string[];
   description?: string;
@@ -243,10 +245,13 @@ export default function ProductDetailPage({
     );
   }
 
-  const formattedPrice = product
-    ? product.price_formatted ||
-      `৳ ${Number(product.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`
-    : "";
+  const priceInfo = product
+    ? getPriceDisplay(product.price, product.compare_at_price)
+    : null;
+
+  const pairPriceInfo = pairProduct
+    ? getPriceDisplay(pairProduct.price, pairProduct.compare_at_price)
+    : null;
 
   const descriptionBullets = product?.description
     ? product.description
@@ -274,7 +279,7 @@ export default function ProductDetailPage({
           loading ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
         }`}
       >
-        {product && (
+        {product && priceInfo && (
           <>
             <main className="mx-auto max-w-[1600px] px-6 pt-28 pb-24 sm:px-12">
               <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
@@ -289,11 +294,11 @@ export default function ProductDetailPage({
                       </div>
                     )}
 
-                    {/* Smooth centered slider */}
+                    {/* Smooth centered slider with vertical scroll pass-through on mobile */}
                     <div
                       ref={scrollContainerRef}
                       onScroll={handleScroll}
-                      className="flex aspect-[4/5] w-full overflow-x-auto snap-x snap-mandatory snap-always touch-pan-x bg-transparent [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                      className="flex aspect-[4/5] w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory snap-always touch-pan-y pinch-zoom bg-transparent [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                       style={{ WebkitOverflowScrolling: "touch" }}
                     >
                       {images.map((img, idx) => (
@@ -384,9 +389,23 @@ export default function ProductDetailPage({
                   <h1 className="text-[13px] font-medium tracking-[0.25em] uppercase text-black">
                     {product.name}
                   </h1>
-                  <p className="mt-3 text-[12px] font-medium tracking-wider text-black/70">
-                    {formattedPrice}
-                  </p>
+
+                  {/* PRICE + COMPARE-AT DISCOUNT DISPLAY */}
+                  <div className="mt-3 flex flex-wrap items-center gap-3 text-[12px] tracking-wider">
+                    {priceInfo.hasDiscount && priceInfo.originalFormatted && (
+                      <span className="text-black/40 line-through">
+                        {priceInfo.originalFormatted}
+                      </span>
+                    )}
+                    <span className="font-medium text-black">
+                      {priceInfo.currentFormatted}
+                    </span>
+                    {priceInfo.hasDiscount && (
+                      <span className="border border-black/20 px-2 py-0.5 text-[9px] font-medium tracking-[0.2em] uppercase text-black/70">
+                        -{priceInfo.discountPercent}%
+                      </span>
+                    )}
+                  </div>
 
                   {/* SIZE SELECTOR WITH HIGH-END DIAGONAL SLASH FOR CROSSED-OUT SIZES */}
                   {allSizes.length > 0 && (
@@ -546,7 +565,7 @@ export default function ProductDetailPage({
               </div>
 
               {/* LOOKBOOK BUNDLE */}
-              {pairProduct && (
+              {pairProduct && pairPriceInfo && (
                 <section className="mt-32 border-t border-black/10 pt-20">
                   <h2 className="text-[10px] font-medium tracking-[0.3em] uppercase text-black/50">
                     PAIR IT WITH
@@ -558,10 +577,10 @@ export default function ProductDetailPage({
                         <div className="relative aspect-[3/4] w-44 sm:w-56 bg-transparent">
                           <Image src={images[0]} alt={product.name} fill className="object-contain mix-blend-multiply" />
                         </div>
-                        <div className="mt-4 flex items-center justify-between text-[10px] tracking-wider uppercase">
+                        <div className="mt-4 flex items-center justify-between gap-2 text-[10px] tracking-wider uppercase">
                           <span className="truncate max-w-[120px]">{product.name}</span>
                           <span className="text-black/40">{selectedSize}</span>
-                          <span>{formattedPrice}</span>
+                          <span>{priceInfo.currentFormatted}</span>
                         </div>
                       </div>
 
@@ -576,9 +595,9 @@ export default function ProductDetailPage({
                             className="object-contain mix-blend-multiply"
                           />
                         </div>
-                        <div className="mt-4 flex items-center justify-between text-[10px] tracking-wider uppercase">
+                        <div className="mt-4 flex items-center justify-between gap-2 text-[10px] tracking-wider uppercase">
                           <span className="truncate max-w-[120px]">{pairProduct.name}</span>
-                          <span>{pairProduct.price_formatted || `৳ ${pairProduct.price}`}</span>
+                          <span>{pairPriceInfo.currentFormatted}</span>
                         </div>
                       </div>
                     </div>
@@ -617,8 +636,7 @@ export default function ProductDetailPage({
                   <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-12 sm:grid-cols-4">
                     {recommendations.slice(0, 4).map((rec) => {
                       const recImg = rec.images?.[0] || "/placeholder.png";
-                      const recPrice =
-                        rec.price_formatted || `৳ ${Number(rec.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
+                      const recPriceInfo = getPriceDisplay(rec.price, rec.compare_at_price);
 
                       return (
                         <article key={rec.id} className="group flex flex-col">
@@ -641,7 +659,16 @@ export default function ProductDetailPage({
                               </Link>
                             </h2>
                           </div>
-                          <p className="mt-1 text-[10px] text-black/50">{recPrice}</p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px]">
+                            {recPriceInfo.hasDiscount && recPriceInfo.originalFormatted && (
+                              <span className="text-black/35 line-through">
+                                {recPriceInfo.originalFormatted}
+                              </span>
+                            )}
+                            <span className={recPriceInfo.hasDiscount ? "font-medium text-black" : "text-black/50"}>
+                              {recPriceInfo.currentFormatted}
+                            </span>
+                          </div>
                         </article>
                       );
                     })}
@@ -700,9 +727,16 @@ export default function ProductDetailPage({
                   <p className="truncate text-[10px] font-medium tracking-widest uppercase text-black">
                     {product.name}
                   </p>
-                  <p className="text-[10px] tracking-wider text-black/60">
-                    {formattedPrice}
-                  </p>
+                  <div className="flex items-center gap-2 text-[10px] tracking-wider">
+                    {priceInfo.hasDiscount && priceInfo.originalFormatted && (
+                      <span className="text-black/40 line-through">
+                        {priceInfo.originalFormatted}
+                      </span>
+                    )}
+                    <span className="font-medium text-black/70">
+                      {priceInfo.currentFormatted}
+                    </span>
+                  </div>
                 </div>
               </div>
 

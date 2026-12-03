@@ -79,12 +79,41 @@ export async function PUT(
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { name, price, description, inStock, sizes, disabledSizes, disabled_sizes, images } = body;
+    const {
+      name,
+      price,
+      compare_at_price,
+      compareAtPrice,
+      description,
+      inStock,
+      sizes,
+      disabledSizes,
+      disabled_sizes,
+      images,
+    } = body;
 
     // Handle both camelCase (disabledSizes) and snake_case (disabled_sizes)
     const finalDisabledSizes = disabledSizes || disabled_sizes || [];
 
     const numericPrice = parseFloat(price);
+    if (isNaN(numericPrice)) {
+      return NextResponse.json({ error: "Invalid numeric price" }, { status: 400 });
+    }
+
+    const rawCompareAt = compare_at_price !== undefined ? compare_at_price : compareAtPrice;
+    let numericCompareAtPrice: number | null = null;
+    if (
+      rawCompareAt !== undefined &&
+      rawCompareAt !== null &&
+      String(rawCompareAt).trim() !== ""
+    ) {
+      const parsed = parseFloat(String(rawCompareAt));
+      if (isNaN(parsed)) {
+        return NextResponse.json({ error: "Invalid compare-at price" }, { status: 400 });
+      }
+      numericCompareAtPrice = parsed;
+    }
+
     const priceFormatted = `৳ ${numericPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
 
     const updatedProduct = await sql`
@@ -92,6 +121,7 @@ export async function PUT(
       SET 
         name = ${name},
         price = ${numericPrice},
+        compare_at_price = ${numericCompareAtPrice},
         price_formatted = ${priceFormatted},
         description = ${description || ""},
         in_stock = ${inStock},

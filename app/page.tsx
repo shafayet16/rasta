@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useCart } from "./context/CartContext";
+import { getPriceDisplay } from "@/lib/pricing";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -14,7 +15,10 @@ if (typeof window !== "undefined") {
 interface Product {
   id: string | number;
   name: string;
+  slug?: string;
   price?: number;
+  compare_at_price?: number | null;
+  compareAtPrice?: number | null;
   price_formatted?: string;
   images?: string[];
   image?: string;
@@ -145,14 +149,6 @@ export default function Home() {
     return () => ctx.revert();
   }, [loading, products]);
 
-  const formatPrice = (product: Product) => {
-    if (product.price_formatted) return product.price_formatted;
-    if (product.price != null && !isNaN(Number(product.price))) {
-      return `৳ ${Number(product.price).toLocaleString("en-BD")}.00`;
-    }
-    return "৳ 0.00";
-  };
-
   const getPrimaryImage = (product: Product) => {
     if (product.images && product.images.length > 0) return product.images[0];
     if (product.image) return product.image;
@@ -218,13 +214,25 @@ export default function Home() {
               {products.map((product) => {
                 const mainImage = getPrimaryImage(product);
                 const secondImage = getSecondaryImage(product);
+                const productHref = `/product/${product.slug || product.id}`;
+
+                const rawCompareAt =
+                  product.compare_at_price ?? product.compareAtPrice ?? null;
+                const priceInfo = getPriceDisplay(
+                  Number(product.price || 0),
+                  rawCompareAt
+                );
+                const displayCurrent =
+                  !priceInfo.hasDiscount && product.price_formatted
+                    ? product.price_formatted
+                    : priceInfo.currentFormatted;
 
                 return (
                   <article
                     key={product.id}
                     className="product-card group flex flex-col text-left bg-white"
                   >
-                    <Link href={`/product/${product.id}`} className="block">
+                    <Link href={productHref} className="block">
                       <div className="relative aspect-[3/4] w-full overflow-hidden bg-transparent">
                         {/* PRIMARY IMAGE */}
                         <Image
@@ -252,7 +260,7 @@ export default function Home() {
 
                     <div className="mt-4 flex items-start justify-between gap-1 text-[11px] font-normal tracking-wide uppercase text-black">
                       <Link
-                        href={`/product/${product.id}`}
+                        href={productHref}
                         className="leading-tight hover:underline"
                       >
                         {product.name}
@@ -277,9 +285,27 @@ export default function Home() {
                       </button>
                     </div>
 
-                    <p className="mt-1 text-[11px] font-normal text-black/60">
-                      {formatPrice(product)}
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-normal tracking-wider">
+                      {priceInfo.hasDiscount && priceInfo.originalFormatted && (
+                        <span className="text-black/40 line-through">
+                          {priceInfo.originalFormatted}
+                        </span>
+                      )}
+                      <span
+                        className={
+                          priceInfo.hasDiscount
+                            ? "font-medium text-black"
+                            : "text-black/60"
+                        }
+                      >
+                        {displayCurrent}
+                      </span>
+                      {priceInfo.hasDiscount && (
+                        <span className="text-[9px] tracking-[0.15em] uppercase text-black/50">
+                          (-{priceInfo.discountPercent}%)
+                        </span>
+                      )}
+                    </div>
                   </article>
                 );
               })}

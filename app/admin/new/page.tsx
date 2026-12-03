@@ -10,6 +10,7 @@ export default function NewProductPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
+  const [compareAtPrice, setCompareAtPrice] = useState("");
   const [descriptionLines, setDescriptionLines] = useState<string[]>([""]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>(["S", "M", "L", "XL"]);
   const [files, setFiles] = useState<File[]>([]);
@@ -91,6 +92,15 @@ export default function NewProductPage() {
       return;
     }
 
+    const parsedPrice = Number(price);
+    const parsedCompareAt =
+      compareAtPrice.trim() !== "" ? Number(compareAtPrice) : null;
+
+    if (parsedCompareAt !== null && Number.isNaN(parsedCompareAt)) {
+      alert("Please enter a valid compare-at price.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -127,13 +137,14 @@ export default function NewProductPage() {
         .filter(Boolean)
         .join("\n");
 
-      // 3. Save product details in Neon DB
+      // 3. Save product details in database
       const dbRes = await fetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          price,
+          price: parsedPrice,
+          compare_at_price: parsedCompareAt,
           description: formattedDescription,
           sizes: selectedSizes,
           images: imageUrls,
@@ -181,15 +192,30 @@ export default function NewProductPage() {
             />
           </div>
 
-          <div>
-            <label className="mb-2 block text-black/60">Price (BDT)</label>
-            <input
-              type="number"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              required
-              className="w-full border border-black/20 p-3 text-black focus:border-black focus:outline-none"
-            />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-black/60">Price (BDT)</label>
+              <input
+                type="number"
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                required
+                className="w-full border border-black/20 p-3 text-black focus:border-black focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-black/60">Compare-At Price (Optional)</label>
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Original price"
+                value={compareAtPrice}
+                onChange={(e) => setCompareAtPrice(e.target.value)}
+                className="w-full border border-black/20 p-3 text-black focus:border-black focus:outline-none normal-case placeholder:uppercase placeholder:text-black/30"
+              />
+            </div>
           </div>
 
           <div>
@@ -221,7 +247,7 @@ export default function NewProductPage() {
               <label className="text-black/60">Description (One-Liners)</label>
               <span className="text-[9px] text-black/40">Press Enter for new line</span>
             </div>
-            
+
             <div className="flex flex-col gap-2">
               {descriptionLines.map((line, idx) => (
                 <div key={idx} className="flex items-center gap-2">
