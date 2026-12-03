@@ -285,7 +285,7 @@ export default function ProductDetailPage({
               <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
                 {/* LEFT: GALLERY & CENTERED CAROUSEL */}
                 <div className="flex flex-col items-center lg:col-span-7 w-full min-w-0">
-                  <div className="group relative w-full max-w-[650px]">
+                  <div className="group relative w-full max-w-[440px] sm:max-w-[650px]">
                     {isOutOfStock && (
                       <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/40 backdrop-blur-[2px]">
                         <span className="bg-black px-4 py-2 text-[10px] font-medium tracking-[0.3em] uppercase text-white shadow-md">
@@ -294,11 +294,11 @@ export default function ProductDetailPage({
                       </div>
                     )}
 
-                    {/* Smooth centered slider with vertical scroll pass-through on mobile */}
+                    {/* Smooth centered horizontal slider with compact mobile height */}
                     <div
                       ref={scrollContainerRef}
                       onScroll={handleScroll}
-                      className="flex aspect-[4/5] w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory snap-always touch-pan-y pinch-zoom bg-transparent [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                      className="flex aspect-square sm:aspect-[4/5] w-full overflow-x-auto snap-x snap-mandatory snap-always touch-pan-x bg-transparent [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
                       style={{ WebkitOverflowScrolling: "touch" }}
                     >
                       {images.map((img, idx) => (
@@ -306,7 +306,7 @@ export default function ProductDetailPage({
                           key={idx}
                           className="relative flex h-full w-full shrink-0 snap-center snap-stop-always items-center justify-center select-none"
                         >
-                          <div className="relative flex h-full w-full items-center justify-center">
+                          <div className="relative flex h-full w-full items-center justify-center scale-90 sm:scale-100 transition-transform duration-300">
                             <Image
                               src={img}
                               alt={`${product.name} image ${idx + 1}`}
