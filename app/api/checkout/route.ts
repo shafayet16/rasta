@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { sql } from "@/lib/db";
 
 export async function POST(request: Request) {
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
       )
       RETURNING *;
     `;
+
+    revalidateTag("products", { expire: 0 });
 
     return NextResponse.json({ success: true, order: newOrder[0] });
   } catch (error) {

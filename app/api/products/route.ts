@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { sql } from "@/lib/db";
+import { getCachedProducts } from "@/lib/products";
 
-// 1. GET ALL PRODUCTS (Used by shop page & visiting /api/products in browser)
+// 1. GET ALL PRODUCTS (Cached via unstable_cache)
 export async function GET() {
   try {
-    const products = await sql`
-      SELECT * FROM products 
-      ORDER BY created_at DESC;
-    `;
-
+    const products = await getCachedProducts();
     return NextResponse.json(products, { status: 200 });
   } catch (error: any) {
     console.error("Fetch products error:", error);
@@ -19,7 +17,7 @@ export async function GET() {
   }
 }
 
-// 2. CREATE NEW PRODUCT (Used by admin form)
+// 2. CREATE NEW PRODUCT (Used by admin form + invalidates "products" cache)
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => null);
@@ -87,6 +85,8 @@ export async function POST(request: Request) {
       )
       RETURNING *;
     `;
+
+    revalidateTag("products", { expire: 0 });
 
     return NextResponse.json({ success: true, product: newProduct[0] }, { status: 201 });
   } catch (error: any) {

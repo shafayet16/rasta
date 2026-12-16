@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { sql } from "@/lib/db";
+import { getCachedProductById } from "@/lib/products";
 
-// 1. DELETE PRODUCT
+// 1. DELETE PRODUCT (Invalidates "products" cache)
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -23,6 +25,8 @@ export async function DELETE(
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
+    revalidateTag("products", { expire: 0 });
+
     return NextResponse.json({ success: true, message: "Product deleted successfully" }, { status: 200 });
   } catch (error: any) {
     console.error("Delete product error:", error);
@@ -33,7 +37,7 @@ export async function DELETE(
   }
 }
 
-// 2. GET SINGLE PRODUCT (Matches by ID, UUID, or Slug)
+// 2. GET SINGLE PRODUCT (Cached via unstable_cache by ID, UUID, or Slug)
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -45,18 +49,13 @@ export async function GET(
       return NextResponse.json({ error: "Invalid product ID" }, { status: 400 });
     }
 
-    // Casts id to text so PostgreSQL safely matches integer, string/UUID, or slug
-    const product = await sql`
-      SELECT * FROM products 
-      WHERE id::text = ${id} OR slug = ${id}
-      LIMIT 1;
-    `;
+    const product = await getCachedProductById(id);
 
-    if (product.length === 0) {
+    if (!product) {
       return NextResponse.json({ error: "Product not found" }, { status: 404 });
     }
 
-    return NextResponse.json(product[0], { status: 200 });
+    return NextResponse.json(product, { status: 200 });
   } catch (error: any) {
     console.error("Fetch single product error:", error);
     return NextResponse.json(
@@ -66,7 +65,7 @@ export async function GET(
   }
 }
 
-// 3. UPDATE PRODUCT
+// 3. UPDATE PRODUCT (Invalidates "products" cache)
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -92,7 +91,6 @@ export async function PUT(
       images,
     } = body;
 
-    // Handle both camelCase (disabledSizes) and snake_case (disabled_sizes)
     const finalDisabledSizes = disabledSizes || disabled_sizes || [];
 
     const numericPrice = parseFloat(price);
@@ -135,6 +133,8 @@ export async function PUT(
     if (updatedProduct.length === 0) {
       return NextResponse.json({ error: "Product not found for update" }, { status: 404 });
     }
+
+    revalidateTag("products", { expire: 0 });
 
     return NextResponse.json({ success: true, product: updatedProduct[0] }, { status: 200 });
   } catch (error: any) {
