@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { sql } from "@/lib/db";
 import { getCachedProducts } from "@/lib/products";
+import { sql } from "@/lib/db";
 
 // 1. GET ALL PRODUCTS (Cached via unstable_cache)
 export async function GET() {
@@ -54,10 +54,14 @@ export async function POST(request: Request) {
     }
 
     const priceFormatted = `৳ ${numericPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}`;
-    const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)+/g, "");
+    const baseSlug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)+/g, "");
     const slug = `${baseSlug}-${Date.now()}`;
 
-    const finalSizes: string[] = Array.isArray(sizes) && sizes.length > 0 ? sizes : ["S", "M", "L", "XL"];
+    const finalSizes: string[] =
+      Array.isArray(sizes) && sizes.length > 0 ? sizes : ["S", "M", "L", "XL"];
     const finalImages: string[] = images;
 
     const newProduct = await sql`

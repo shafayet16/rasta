@@ -16,7 +16,6 @@ export interface Product {
   compare_at_price: number | null;
 }
 
-// 1. All products (for app/page.tsx, app/shop/page.tsx, and GET /api/products)
 export const getCachedProducts = unstable_cache(
   async (): Promise<Product[]> => {
     const rows = await sql`
@@ -45,33 +44,35 @@ export const getCachedProducts = unstable_cache(
   }
 );
 
-// 2. Single product by UUID or slug (for app/product/[id]/page.tsx and GET /api/products/[id])
-export const getCachedProductById = (idOrSlug: string) =>
-  unstable_cache(
-    async (): Promise<Product | null> => {
-      const rows = await sql`
-        SELECT
-          id,
-          created_at,
-          name,
-          slug,
-          price,
-          price_formatted,
-          images,
-          description,
-          in_stock,
-          sizes,
-          disabled_sizes,
-          compare_at_price
-        FROM products
-        WHERE id::text = ${idOrSlug} OR slug = ${idOrSlug}
-        LIMIT 1
-      `;
-      return (rows[0] as Product) ?? null;
-    },
-    [`product-${idOrSlug}`],
-    {
-      tags: ["products"],
-      revalidate: 3600,
-    }
-  )();
+const queryProductByIdOrSlug = unstable_cache(
+  async (idOrSlug: string): Promise<Product | null> => {
+    const rows = await sql`
+      SELECT
+        id,
+        created_at,
+        name,
+        slug,
+        price,
+        price_formatted,
+        images,
+        description,
+        in_stock,
+        sizes,
+        disabled_sizes,
+        compare_at_price
+      FROM products
+      WHERE id::text = ${idOrSlug} OR slug = ${idOrSlug}
+      LIMIT 1
+    `;
+    return (rows[0] as Product) ?? null;
+  },
+  ["product-by-id-or-slug"],
+  {
+    tags: ["products"],
+    revalidate: 3600,
+  }
+);
+
+export async function getCachedProductById(idOrSlug: string): Promise<Product | null> {
+  return queryProductByIdOrSlug(idOrSlug);
+}
