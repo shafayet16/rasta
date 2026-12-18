@@ -4,7 +4,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "../../context/CartContext";
-import { event as trackPixelEvent } from "@/lib/fpixel";
 
 function SuccessContent() {
   const searchParams = useSearchParams();
@@ -12,7 +11,6 @@ function SuccessContent() {
 
   const { clearCart } = useCart();
   const hasCleared = useRef(false);
-  const hasTrackedPixel = useRef(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -20,25 +18,8 @@ function SuccessContent() {
       clearCart();
       hasCleared.current = true;
     }
+    localStorage.removeItem("latest_order_total");
   }, [clearCart]);
-
-  // Track Meta Pixel Purchase Event with dynamic value from localStorage
-  useEffect(() => {
-    if (orderId && orderId !== "ORD-000000" && !hasTrackedPixel.current) {
-      const savedAmount = localStorage.getItem("latest_order_total");
-      const orderValue = savedAmount ? Number(savedAmount) : 0;
-
-      trackPixelEvent("Purchase", {
-        content_type: "product",
-        currency: "BDT",
-        value: orderValue,
-        order_id: orderId,
-      });
-
-      hasTrackedPixel.current = true;
-      localStorage.removeItem("latest_order_total"); // Clear after tracking
-    }
-  }, [orderId]);
 
   const handleCopy = () => {
     navigator.clipboard.writeText(orderId);

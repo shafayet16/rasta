@@ -17,6 +17,12 @@ interface CheckoutItem {
   quantity: number;
 }
 
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -140,6 +146,9 @@ function CheckoutContent() {
     setLoading(true);
 
     try {
+      const fbp = getCookie("_fbp");
+      const fbc = getCookie("_fbc");
+
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -157,16 +166,16 @@ function CheckoutContent() {
                 transactionId: formData.transactionId,
               }
             : null,
+          fbp,
+          fbc,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to place order");
 
-      // Save order total to localStorage for the success page Meta Pixel Purchase event
       localStorage.setItem("latest_order_total", grandTotal.toString());
 
-      // Cleanup
       if (isDirect) {
         localStorage.removeItem("direct_checkout");
       } else {

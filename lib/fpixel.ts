@@ -1,9 +1,26 @@
-export const event = (name: string, options: Record<string, any> = {}) => {
-  if (typeof window !== "undefined" && (window as any).fbq) {
-    // Generate a unique eventID for every track call to prevent Meta from dropping rapid/multiple events
-    const uniqueEventId = `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+const STANDARD_EVENTS = new Set([
+  "PageView",
+  "ViewContent",
+  "Search",
+  "AddToCart",
+  "AddToWishlist",
+  "InitiateCheckout",
+  "AddPaymentInfo",
+  "Purchase",
+  "Lead",
+  "CompleteRegistration",
+]);
 
-    // Meta Pixel syntax: fbq('track', eventName, params, { eventID })
-    (window as any).fbq("track", name, options, { eventID: uniqueEventId });
+export const event = (
+  name: string,
+  options: Record<string, any> = {},
+  eventId?: string
+) => {
+  if (typeof window !== "undefined" && (window as any).fbq) {
+    const resolvedEventId =
+      eventId || `evt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const method = STANDARD_EVENTS.has(name) ? "track" : "trackCustom";
+
+    (window as any).fbq(method, name, options, { eventID: resolvedEventId });
   }
 };

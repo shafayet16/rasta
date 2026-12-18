@@ -265,10 +265,12 @@ export default function AdminDashboard() {
                           className="bg-black text-white text-[10px] uppercase font-bold tracking-wider px-3 py-1.5 border border-black cursor-pointer"
                         >
                           <option value="pending">PENDING</option>
+                          <option value="confirmed">CONFIRMED</option>
                           <option value="processing">PROCESSING</option>
                           <option value="shipped">SHIPPED</option>
                           <option value="delivered">DELIVERED</option>
                           <option value="cancelled">CANCELLED</option>
+                          <option value="returned">RETURNED</option>
                         </select>
 
                         <button
