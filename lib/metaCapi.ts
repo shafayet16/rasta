@@ -53,12 +53,15 @@ export async function sendMetaEvent({
   ip?: string | null;
   userAgent?: string | null;
 }) {
-  const pixelId = process.env.META_PIXEL_ID;
-  const token = process.env.META_ACCESS_TOKEN;
-  const testCode = process.env.META_TEST_EVENT_CODE;
+  const pixelId = process.env.META_PIXEL_ID?.trim();
+  const token = process.env.META_ACCESS_TOKEN?.trim();
+  const testCode = process.env.META_TEST_EVENT_CODE?.trim();
 
   if (!pixelId || !token) {
-    console.warn("[Meta CAPI] Missing META_PIXEL_ID or META_ACCESS_TOKEN");
+    console.error("[Meta CAPI] Missing META_PIXEL_ID or META_ACCESS_TOKEN", {
+      hasPixelId: Boolean(pixelId),
+      hasToken: Boolean(token),
+    });
     return false;
   }
 
@@ -102,9 +105,17 @@ export async function sendMetaEvent({
     ...(testCode ? { test_event_code: testCode } : {}),
   };
 
+  console.log("[Meta CAPI] Sending:", {
+    eventName,
+    orderId,
+    pixelId,
+    hasTestCode: Boolean(testCode),
+    testCode: testCode || null,
+  });
+
   try {
     const res = await fetch(
-      `https://graph.facebook.com/v20.0/${pixelId}/events?access_token=${token}`,
+      `https://graph.facebook.com/v21.0/${pixelId}/events?access_token=${encodeURIComponent(token)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -112,12 +123,14 @@ export async function sendMetaEvent({
       }
     );
 
+    const bodyText = await res.text();
+
     if (!res.ok) {
-      const errBody = await res.text();
-      console.error("[Meta CAPI] Failed:", res.status, errBody);
+      console.error("[Meta CAPI] Failed:", res.status, bodyText);
       return false;
     }
 
+    console.log("[Meta CAPI] Success:", res.status, bodyText);
     return true;
   } catch (err) {
     console.error("[Meta CAPI] Network error:", err);

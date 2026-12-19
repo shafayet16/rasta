@@ -1,24 +1,6 @@
 import { NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
-import { sendMetaEvent, MetaOrderEventName } from "@/lib/metaCapi";
-
-const STATUS_TO_META: Record<
-  string,
-  {
-    eventName: MetaOrderEventName;
-    sentCol:
-      | "meta_purchase_sent_at"
-      | "meta_cancelled_sent_at"
-      | "meta_returned_sent_at"
-      | "meta_delivered_sent_at";
-  }
-> = {
-  confirmed: { eventName: "Purchase", sentCol: "meta_purchase_sent_at" },
-  cancelled: { eventName: "OrderCancelled", sentCol: "meta_cancelled_sent_at" },
-  returned: { eventName: "OrderReturned", sentCol: "meta_returned_sent_at" },
-  refunded: { eventName: "OrderReturned", sentCol: "meta_returned_sent_at" },
-  delivered: { eventName: "OrderDelivered", sentCol: "meta_delivered_sent_at" },
-};
+import { sendMetaEvent } from "@/lib/metaCapi";
 
 export async function PATCH(
   req: Request,
@@ -44,34 +26,55 @@ export async function PATCH(
 
     await sql`UPDATE orders SET status = ${normalizedStatus} WHERE id = ${id}`;
 
-    const metaConfig = STATUS_TO_META[normalizedStatus];
-    if (metaConfig && !order[metaConfig.sentCol]) {
-      const items =
-        typeof order.items === "string" ? JSON.parse(order.items) : order.items || [];
+    const items =
+      typeof order.items === "string" ? JSON.parse(order.items) : order.items || [];
 
+    const baseEventData = {
+      orderId: String(order.id),
+      value: Number(order.total ?? order.subtotal ?? 0),
+      phone: order.phone,
+      email: order.email,
+      items,
+      fbp: order.fbp,
+      fbc: order.fbc,
+      ip: order.client_ip,
+      userAgent: order.user_agent,
+    };
+
+    if (normalizedStatus === "delivered" && !order.meta_purchase_sent_at) {
       const sent = await sendMetaEvent({
-        eventName: metaConfig.eventName,
-        orderId: String(order.id),
-        value: Number(order.total ?? order.subtotal ?? 0),
-        phone: order.phone,
-        email: order.email,
-        items,
-        fbp: order.fbp,
-        fbc: order.fbc,
-        ip: order.client_ip,
-        userAgent: order.user_agent,
+        eventName: "Purchase",
+        ...baseEventData,
       });
-
       if (sent) {
-        if (metaConfig.sentCol === "meta_purchase_sent_at") {
-          await sql`UPDATE orders SET meta_purchase_sent_at = NOW() WHERE id = ${id}`;
-        } else if (metaConfig.sentCol === "meta_cancelled_sent_at") {
-          await sql`UPDATE orders SET meta_cancelled_sent_at = NOW() WHERE id = ${id}`;
-        } else if (metaConfig.sentCol === "meta_returned_sent_at") {
-          await sql`UPDATE orders SET meta_returned_sent_at = NOW() WHERE id = ${id}`;
-        } else if (metaConfig.sentCol === "meta_delivered_sent_at") {
-          await sql`UPDATE orders SET meta_delivered_sent_at = NOW() WHERE id = ${id}`;
-        }
+        await sql`UPDATE orders SET meta_purchase_sent_at = NOW() WHERE id = ${id}`;
+      }
+    } else if (normalizedStatus === "confirmed" && !order.meta_purchase_sent_at) {
+      const sent = await sendMetaEvent({
+        eventName: "Purchase",
+        ...baseEventData,
+      });
+      if (sent) {
+        await sql`UPDATE orders SET meta_purchase_sent_at = NOW() WHERE id = ${id}`;
+      }
+    } else if (normalizedStatus === "cancelled" && !order.meta_cancelled_sent_at) {
+      const sent = await sendMetaEvent({
+        eventName: "OrderCancelled",
+        ...baseEventData,
+      });
+      if (sent) {
+        await sql`UPDATE orders SET meta_cancelled_sent_at = NOW() WHERE id = ${id}`;
+      }
+    } else if (
+      (normalizedStatus === "returned" || normalizedStatus === "refunded") &&
+      !order.meta_returned_sent_at
+    ) {
+      const sent = await sendMetaEvent({
+        eventName: "OrderReturned",
+        ...baseEventData,
+      });
+      if (sent) {
+        await sql`UPDATE orders SET meta_returned_sent_at = NOW() WHERE id = ${id}`;
       }
     }
 
